@@ -25,7 +25,7 @@ const COPY = {
     title: 'Square Kufi Grid',
     draw: 'Draw',
     erase: 'Erase',
-    undo: 'Undo',
+    undo: 'Undo grid edit',
     clear: 'Clear',
     sample: 'Kufi sample',
     snap: 'Snap',

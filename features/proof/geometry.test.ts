@@ -16,6 +16,12 @@ describe('continuous outline geometry', () => {
     const d = seed('mix').a; d.fx = 'seal'; d.p.topRadius = 55; d.p.bottomRadius = 75;
     const upper = transformOutline('M0 0L10 0L10 10Z', { x: 0, y: 0 }, 'seal', d, 100);
     const lower = transformOutline('M0 0L10 0L10 10Z', { x: 0, y: 0 }, 'seal', { ...d, p: { ...d.p, radius: 75, topRadius: 75, start: 90, bend: -1 } }, 100);
+    for (const [start, bend] of [[-90, 1], [90, -1]]) {
+      const path = transformOutline('M0 0L0 -10L5 -10Z', { x: 50, y: 0 }, 'seal',
+        { ...d, p: { ...d.p, start, bend } }, 100);
+      const [base, ascender] = flattenPath(path)[0];
+      expect(ascender.y).toBeLessThan(base.y);
+    }
     expect(upper).toContain('M'); expect(lower).toContain('M');
     // At the center of each arc, the local tangent is horizontal and the glyph baseline remains upright.
     expect(Math.abs(d.p.start!)).toBe(90);
@@ -31,6 +37,20 @@ describe('continuous outline geometry', () => {
     const placed = outlinePlacement(shape, d.en, d, 'en');
     expect(placed.width).toBe(90);
     expect(placed.paths.map(g => g.advance)).toEqual([20, 30]);
+  });
+
+  it('applies motion, diagonal, vertical, perspective and ribbon parameters', () => {
+    const d = seed('en').b;
+    const project = (fx: typeof d.fx, patch = {}) => transformOutline('M0 0L10 0L10 -10Z',
+      { x: 13, y: 0 }, fx, { ...d, p: { ...d.p, ...patch } }, 100);
+    expect(project('vertical')).not.toBe(project('straight'));
+    for (const fx of ['diagonal', 'perspective'] as const) {
+      expect(project(fx, { angle: 30 })).not.toBe(project(fx));
+    }
+    for (const key of ['phase', 'amplitude', 'handle1', 'handle2']) {
+      expect(project('ribbon', { [key]: 45 })).not.toBe(project('ribbon'));
+    }
+    expect(project('motion', { amplitude: 0 })).not.toBe(project('motion'));
   });
 
   it('clips cylinder glyphs on the back and guards perspective scale', () => {

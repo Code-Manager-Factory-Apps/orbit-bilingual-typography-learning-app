@@ -26,7 +26,7 @@ export function useProject(mode: Mode) {
   const [history, setHistory] = useState<HistoryState>(() => ({ pair: readDraft(mode), past: [], future: [] }));
 
   useEffect(() => {
-    setHistory({ pair: readDraft(mode), past: [], future: [] });
+    setHistory(current => current.pair.b.mode === mode ? current : { pair: readDraft(mode), past: [], future: [] });
   }, [mode]);
 
   useEffect(() => {

@@ -369,17 +369,12 @@ function defaultSizeFor(mode: Doc['mode'], script: 'en' | 'ar'): number {
   return script === 'ar' ? 62 : 76;
 }
 
-export function Edit({ d, set, script }: EditProps) {
+export function Edit({ d, set, script, setScript }: EditProps) {
   const uiLang: 'en' | 'ar' = d.mode === 'ar' ? 'ar' : 'en';
   const t = COPY[uiLang];
   const isRtl = uiLang === 'ar';
 
-  const [localScript, setLocalScript] = useState<'en' | 'ar'>(script);
-  useEffect(() => {
-    setLocalScript(script);
-  }, [script]);
-
-  const activeScript: 'en' | 'ar' = d.mode === 'mix' ? localScript : d.mode;
+  const activeScript: 'en' | 'ar' = d.mode === 'mix' ? script : d.mode;
   const run = d[activeScript];
 
   const [supportedTags, setSupportedTags] = useState<string[] | null>(null);
@@ -423,7 +418,7 @@ export function Edit({ d, set, script }: EditProps) {
 
   const scriptFamilies = useMemo(
     () => families.filter((f) => f.script === activeScript),
-    [activeScript],
+    [activeScript, families.length],
   );
 
   const activeFamily: Family | undefined = useMemo(
@@ -499,7 +494,7 @@ export function Edit({ d, set, script }: EditProps) {
               role="tab"
               aria-selected={activeScript === 'en'}
               className={activeScript === 'en' ? 'is-active' : ''}
-              onClick={() => setLocalScript('en')}
+              onClick={() => setScript('en')}
             >
               {t.enLabel}
             </button>
@@ -508,7 +503,7 @@ export function Edit({ d, set, script }: EditProps) {
               role="tab"
               aria-selected={activeScript === 'ar'}
               className={activeScript === 'ar' ? 'is-active' : ''}
-              onClick={() => setLocalScript('ar')}
+              onClick={() => setScript('ar')}
             >
               {t.arLabel}
             </button>
@@ -1180,10 +1175,10 @@ export function Effects({ d, set, clock, tick, preview }: EditProps) {
                 className={`fx-card ${active ? 'is-active' : ''}`}
                 data-fx={item.id}
                 aria-pressed={active}
-                onClick={() => set({ fx: item.id })}
+                onClick={() => set({ fx: item.id, ...(item.id === 'diagonal' && !d.p.angle ? { p: { ...d.p, angle: -25 } } : {}) })}
               >
                 <div className="fx-thumb" aria-hidden="true">
-                  {preview ? preview({ ...d, fx: item.id }) : <FallbackThumb fx={item.id} />}
+                  {preview ? preview({ ...d, fx: item.id, p: item.id === 'diagonal' && !d.p.angle ? { ...d.p, angle: -25 } : d.p }) : <FallbackThumb fx={item.id} />}
                 </div>
                 <span className="fx-label">
                   <span className="fx-num">{item.num}</span>
@@ -1429,6 +1424,10 @@ export function Effects({ d, set, clock, tick, preview }: EditProps) {
 
         {d.fx === 'ribbon' ? (
           <>
+            {['handle1', 'handle2'].map((key, index) => <NumControl key={key} id={'ctl-' + key}
+              label={(isRtl ? 'مقبض بيزيه ' : 'Bézier handle ') + (index + 1)}
+              value={param(key)} min={-120} max={120} step={1} defaultValue={0} resetLabel={t.reset}
+              onChange={value => patchP({ [key]: value })} onReset={() => patchP({ [key]: 0 })} />)}
             <NumControl
               id="ctl-bend"
               label={t.bend}
@@ -1574,6 +1573,12 @@ export function Effects({ d, set, clock, tick, preview }: EditProps) {
 
         {d.fx === 'overlap' ? (
           <>
+            <label className="field">{isRtl ? 'ترتيب الطبقات' : 'Layer order'}
+              <select value={param('layer')} onChange={e => patchP({ layer: Number(e.target.value) })}>
+                <option value="0">{isRtl ? 'النسخة خلف النص' : 'Copy behind'}</option>
+                <option value="1">{isRtl ? 'النسخة أمام النص' : 'Copy in front'}</option>
+              </select>
+            </label>
             <NumControl
               id="ctl-offsetX"
               label={t.offsetX}
@@ -1622,7 +1627,7 @@ export function Effects({ d, set, clock, tick, preview }: EditProps) {
                 type="button"
                 className={`ctl-btn ${clock.playing ? 'is-active' : ''}`}
                 aria-pressed={clock.playing}
-                onClick={() => tick({ playing: !clock.playing })}
+                onClick={() => tick({ playing: !clock.playing, t: clock.t === 1 ? 0 : clock.t })}
               >
                 {clock.playing ? t.pause : t.play}
               </button>
@@ -1684,11 +1689,14 @@ export function Effects({ d, set, clock, tick, preview }: EditProps) {
               onReset={() => patchP({ hold: defaults.hold })}
             />
 
+            <NumControl id="ctl-startAmplitude" label={isRtl ? 'سعة البداية' : 'Start amplitude'}
+              value={param('startAmplitude')} min={-60} max={60} step={1} defaultValue={0} resetLabel={t.reset}
+              onChange={startAmplitude => patchP({ startAmplitude })} onReset={() => patchP({ startAmplitude: 0 })} />
             <NumControl
               id="ctl-amplitude"
-              label={t.amplitude}
+              label={isRtl ? 'سعة النهاية' : 'End amplitude'}
               value={param('amplitude')}
-              min={0}
+              min={-60}
               max={60}
               step={1}
               defaultValue={defaults.amplitude}
@@ -1697,6 +1705,15 @@ export function Effects({ d, set, clock, tick, preview }: EditProps) {
               onReset={() => patchP({ amplitude: defaults.amplitude })}
             />
 
+            {['startPhase', 'phase'].map((key,i) => <NumControl key={key} id={'ctl-' + key}
+              label={(isRtl ? ['طور البداية', 'طور النهاية'] : ['Start phase', 'End phase'])[i]}
+              value={param(key)} min={-360} max={360} step={1} unit="°" defaultValue={0} resetLabel={t.reset}
+              onChange={value => patchP({ [key]: value })} onReset={() => patchP({ [key]: 0 })} />)}
+            <label className="field">{isRtl ? 'التسارع' : 'Easing'}
+              <select value={param('easing')} onChange={e => patchP({ easing: Number(e.target.value) })}>
+                {(isRtl ? ['خطي','سلس','تسارع','تباطؤ'] : ['Linear','Ease','Ease in','Ease out']).map((label,i) => <option key={i} value={i}>{label}</option>)}
+              </select>
+            </label>
             <p className="ctl-note motion-reduced-note">{t.reducedMotionNote}</p>
           </div>
         ) : null}

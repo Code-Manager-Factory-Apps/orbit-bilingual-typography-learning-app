@@ -1,4 +1,4 @@
-.inspector,
+.glyph-inspector,
 .fonts-drawer {
   display: grid;
   gap: 0.9rem;
@@ -54,7 +54,7 @@
 }
 
 .fonts-filters select,
-.inspector input[type="search"],
+.glyph-inspector input[type="search"],
 .inspect-compare select {
   width: 100%;
   min-width: 0;

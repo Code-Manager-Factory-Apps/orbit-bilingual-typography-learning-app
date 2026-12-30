@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { seed, type Doc, type Mode, type Preset } from '../../shared/model';
+import { type Doc, type Mode, type Preset } from '../../shared/model';
 import { Proof } from '../proof/Proof';
 import { briefCopy, briefs, lessons, links } from './data';
 import statusLedger from './status.json';
@@ -28,22 +28,29 @@ function StudyPanel({ mode }: { mode: Mode }) {
 }
 
 function MixSign() {
-  const [doc, setDoc] = useState<Doc>(() => structuredClone(seed('mix').b));
+  const [doc, setDoc] = useState<Doc>(() => structuredClone(briefs.mix.doc));
   const [cover, setCover] = useState<'none' | 'en' | 'ar'>('none');
   const [distance, setDistance] = useState(1);
-  const updateRun = (script: 'en' | 'ar', key: 'size' | 'leading' | 'baseline', value: number) => setDoc((old) => ({ ...old, [script]: { ...old[script], [key]: value } }));
+  const updateRun = (script: 'en' | 'ar', key: 'size' | 'leading' | 'baseline' | 'weight' | 'text', value: number | string) => setDoc((old) => ({ ...old, [script]: { ...old[script], [key]: value } }));
   const view = structuredClone(doc);
   if (cover === 'en') view.en.text = '';
   if (cover === 'ar') view.ar.text = '';
-  view.inline = `${view.en.text} · ${view.ar.text} · B-12 →`;
+  if (cover !== 'none') view.inline = '';
   return <section className="lesson-study mix-sign-study" aria-label="Editable bilingual sign">
     <div className="lesson-study-head"><div><p className="lesson-kicker">03 / ONE SIGN, TWO READINGS</p><h2>Gate · بوابة · <bdi dir="ltr">B-12</bdi> <span aria-label="right-pointing destination arrow">→</span></h2></div><label className="lesson-slider">Viewing distance <input aria-label="Viewing distance" type="range" min="0.75" max="1.5" step="0.05" value={distance} onChange={(e) => setDistance(Number(e.target.value))} /></label></div>
     <div className="mix-sign-proof" style={{ transform: `scale(${1 / distance})` }}><Proof d={view} /></div>
+    <label className="mix-inline">Inline mixed text<input dir="auto" value={doc.inline} onChange={e => setDoc({ ...doc, inline: e.target.value })} /></label>
     <div className="mix-sign-controls">
-      <fieldset><legend>English · IBM Plex Sans</legend><label>Size <input aria-label="English size" type="range" min="24" max="88" value={doc.en.size} onChange={(e) => updateRun('en', 'size', Number(e.target.value))} /></label><label>Leading <input aria-label="English leading" type="range" min="1" max="2" step="0.05" value={doc.en.leading} onChange={(e) => updateRun('en', 'leading', Number(e.target.value))} /></label><label>Baseline <input aria-label="English baseline" type="range" min="-40" max="40" value={doc.en.baseline} onChange={(e) => updateRun('en', 'baseline', Number(e.target.value))} /></label></fieldset>
-      <fieldset lang="ar" dir="rtl"><legend>العربية · IBM Plex Sans Arabic</legend><label>الحجم <input aria-label="Arabic size" type="range" min="24" max="88" value={doc.ar.size} onChange={(e) => updateRun('ar', 'size', Number(e.target.value))} /></label><label>تباعد السطر <input aria-label="Arabic leading" type="range" min="1" max="2" step="0.05" value={doc.ar.leading} onChange={(e) => updateRun('ar', 'leading', Number(e.target.value))} /></label><label>خط الأساس <input aria-label="Arabic baseline" type="range" min="-40" max="40" value={doc.ar.baseline} onChange={(e) => updateRun('ar', 'baseline', Number(e.target.value))} /></label></fieldset>
+      <fieldset><legend>English · IBM Plex Sans</legend>
+        <label className="mix-text">English text<input aria-label="English text" value={doc.en.text} onChange={e => updateRun('en', 'text', e.target.value)} /></label>
+        <label>Weight<input aria-label="English weight" type="range" min="100" max="700" step="100" value={doc.en.weight} onChange={e => updateRun('en', 'weight', Number(e.target.value))} /></label>
+        <label>Size <input aria-label="English size" type="range" min="24" max="88" value={doc.en.size} onChange={(e) => updateRun('en', 'size', Number(e.target.value))} /></label><label>Leading <input aria-label="English leading" type="range" min="1" max="2" step="0.05" value={doc.en.leading} onChange={(e) => updateRun('en', 'leading', Number(e.target.value))} /></label><label>Baseline <input aria-label="English baseline" type="range" min="-40" max="40" value={doc.en.baseline} onChange={(e) => updateRun('en', 'baseline', Number(e.target.value))} /></label></fieldset>
+      <fieldset lang="ar" dir="rtl"><legend>العربية · IBM Plex Sans Arabic</legend>
+        <label className="mix-text">النص العربي<input aria-label="Arabic text" value={doc.ar.text} onChange={e => updateRun('ar', 'text', e.target.value)} /></label>
+        <label>الوزن<input aria-label="Arabic weight" type="range" min="100" max="700" step="100" value={doc.ar.weight} onChange={e => updateRun('ar', 'weight', Number(e.target.value))} /></label>
+        <label>الحجم <input aria-label="Arabic size" type="range" min="24" max="88" value={doc.ar.size} onChange={(e) => updateRun('ar', 'size', Number(e.target.value))} /></label><label>تباعد السطر <input aria-label="Arabic leading" type="range" min="1" max="2" step="0.05" value={doc.ar.leading} onChange={(e) => updateRun('ar', 'leading', Number(e.target.value))} /></label><label>خط الأساس <input aria-label="Arabic baseline" type="range" min="-40" max="40" value={doc.ar.baseline} onChange={(e) => updateRun('ar', 'baseline', Number(e.target.value))} /></label></fieldset>
     </div>
-    <div className="lesson-actions"><button type="button" aria-label="Swap English-first and Arabic-first sign order" onClick={() => setDoc((old) => ({ ...old, layout: old.layout === 'stack' ? 'side' : 'stack' }))}>Swap language order · ترتيب اللغتين</button><button type="button" aria-pressed={cover !== 'none'} onClick={() => setCover((old) => old === 'none' ? 'ar' : old === 'ar' ? 'en' : 'none')}>Cover one script</button></div>
+    <div className="lesson-actions"><button type="button" aria-label="Swap language order · ترتيب اللغتين" onClick={() => setDoc((old) => ({ ...old, layout: old.layout === 'en' ? 'ar' : 'en' }))}>Swap language order · ترتيب اللغتين</button><button type="button" aria-pressed={cover !== 'none'} onClick={() => setCover((old) => old === 'none' ? 'ar' : old === 'ar' ? 'en' : 'none')}>Cover one script</button></div>
     <div className="lesson-narrow-tests"><div><b>Where is gate (B-12)?</b><span lang="ar" dir="rtl">أين البوابة (<bdi dir="ltr">B-12</bdi>)؟</span></div><div className="lesson-wrap-test" lang="ar" dir="rtl">أين البوابة (<bdi dir="ltr">B-12</bdi>)؟ — Where is gate (<bdi dir="ltr">B-12</bdi>)?</div><small>Check parentheses, hyphen, both question marks, wrapping and copy order at narrow width.</small></div>
   </section>;
 }

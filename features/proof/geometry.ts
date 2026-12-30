@@ -3,7 +3,7 @@ import type { Shape } from '../../shared/fonts';
 
 export type Point = { x: number; y: number };
 export type Contour = Point[];
-export type GeometryOptions = { width?: number; height?: number; centerX?: number; centerY?: number };
+export type GeometryOptions = { width?: number; height?: number; centerX?: number; centerY?: number; scaleX?: number };
 
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -51,33 +51,39 @@ export function contoursToPath(contours: Contour[]): string {
   return contours.filter(c => c.length > 1).map(c => `M${fmt(c[0].x)},${fmt(c[0].y)}${c.slice(1).map(p => `L${fmt(p.x)},${fmt(p.y)}`).join('')}Z`).join('');
 }
 
-function runWidth(run: Run, shape: Shape) { return Math.max(shape.width, run.size * 0.35); }
 function baselinePoint(x: number, y: number, fx: Fx, d: Doc, opts: Required<GeometryOptions>, totalWidth: number): { p: Point; angle: number; hidden?: boolean } {
   const p = d.p, cx = opts.centerX, cy = opts.centerY, u = (x - totalWidth / 2) / Math.max(1, totalWidth);
   if (fx === 'arc' || fx === 'seal') {
-    const radius = Math.max(24, Math.abs(p.radius || 110));
+    const radius = Math.max(24, Math.abs((fx === 'seal' ? p.topRadius : p.radius) || 110));
     const theta = ((p.start ?? -90) + u * (totalWidth / radius) * 180 / Math.PI * (p.bend ?? 1)) * Math.PI / 180;
-    const r = fx === 'seal' ? Math.max(24, Math.abs(p.topRadius || radius)) : radius;
-    const normal = y;
+    const r = radius;
+    const normal = (p.bend < 0 ? y : -y);
     return { p: { x: cx + (r + normal) * Math.cos(theta), y: cy + (r + normal) * Math.sin(theta) }, angle: theta + Math.PI / 2 };
   }
-  if (fx === 'wave') {
+  if (fx === 'wave' || fx === 'motion') {
     const amp = clamp(p.amplitude || 0, -90, 90), wave = Math.max(8, Math.abs(p.wavelength || 160)), phase = (p.phase || 0) * Math.PI / 180;
     const k = 2 * Math.PI / wave, yy = amp * Math.sin(k * (x - totalWidth / 2) + phase);
     return { p: { x: cx + x - totalWidth / 2, y: cy + yy + y }, angle: Math.atan(amp * k * Math.cos(k * (x - totalWidth / 2) + phase)) };
   }
   if (fx === 'ribbon') {
     const t = clamp(x / Math.max(1, totalWidth), 0, 1), bend = clamp(p.bend ?? 1, -3, 3);
-    const dx = totalWidth, dy = bend * 56;
+    const dx = totalWidth, phase = (p.phase || 0) * Math.PI / 180;
+    const amplitude = p.amplitude ?? 18;
+    const dy = bend * 28 + amplitude * Math.cos(phase);
+    const shift = amplitude * Math.sin(phase);
+    const h1 = dy + shift + (p.handle1 ?? 0), h2 = -dy + shift + (p.handle2 ?? 0);
     const curve = (q: number) => ({ x: (1 - q) ** 3 * -dx / 2 + 3 * (1 - q) ** 2 * q * -dx / 6 + 3 * (1 - q) * q ** 2 * dx / 6 + q ** 3 * dx / 2,
-      y: 3 * (1 - q) ** 2 * q * dy / 2 + 3 * (1 - q) * q ** 2 * -dy / 2 });
-    const a = curve(t), b = curve(clamp(t + 0.001, 0, 1));
+      y: 3 * (1 - q) ** 2 * q * h1 + 3 * (1 - q) * q ** 2 * h2 });
+    const a = curve(t), b = curve(t + 0.001);
     const angle = Math.atan2(b.y - a.y, b.x - a.x);
     return { p: { x: cx + a.x - y * Math.sin(angle), y: cy + a.y + y * Math.cos(angle) }, angle };
   }
   if (fx === 'perspective') {
     const amount = clamp(p.perspective || 0, -0.75, 0.75), scale = clamp(1 - amount * u, 0.35, 2.4);
-    return { p: { x: cx + (x - totalWidth / 2) * scale, y: cy + y * scale }, angle: 0 };
+    const angle = (p.angle ?? 0) * Math.PI / 180;
+    const dx = x - totalWidth / 2;
+    return { p: { x: cx + (dx * Math.cos(angle) - y * Math.sin(angle)) * scale,
+      y: cy + (dx * Math.sin(angle) + y * Math.cos(angle)) * scale }, angle };
   }
   if (fx === 'cylinder') {
     const r = Math.max(30, Math.abs(p.cylinderRadius || 110)), theta = (x - totalWidth / 2) / r + (p.cylinderRotation || 0) * Math.PI / 180;
@@ -89,15 +95,26 @@ function baselinePoint(x: number, y: number, fx: Fx, d: Doc, opts: Required<Geom
 }
 
 export function transformOutline(path: string, origin: Point, fx: Fx, d: Doc, totalWidth: number, opts: GeometryOptions = {}): string {
-  const full = { width: 480, height: 360, centerX: 240, centerY: 180, ...opts };
-  const contours = flattenPath(path).map(contour => contour.map(pt => {
-    const x = origin.x + pt.x, y = origin.y + pt.y;
+  const full = { scaleX: 1, width: 480, height: 360, centerX: 240, centerY: 180, ...opts };
+  // Long straight edges also curve under non-linear projections.
+  const curved = ['arc', 'seal', 'wave', 'motion', 'ribbon', 'cylinder'].includes(fx);
+  const subdivide = (point: Point, index: number, contour: Contour) => {
+    if (!curved || !index) return [point];
+    const prev = contour[index - 1];
+    const steps = clamp(Math.ceil(Math.abs(point.x - prev.x) / 4), 1, 128);
+    return Array.from({ length: steps }, (_, k) => ({
+      x: prev.x + (point.x - prev.x) * (k + 1) / steps,
+      y: prev.y + (point.y - prev.y) * (k + 1) / steps,
+    }));
+  };
+  const contours = flattenPath(path).map(contour => contour.flatMap(subdivide).map(pt => {
+    const x = origin.x + pt.x * full.scaleX, y = origin.y + pt.y;
     if (fx === 'diagonal' || fx === 'vertical') {
       const angle = (d.p.angle || 0) * Math.PI / 180 + (fx === 'vertical' ? Math.PI / 2 : 0), dx = x - totalWidth / 2;
       return { x: full.centerX + dx * Math.cos(angle) - y * Math.sin(angle), y: full.centerY + dx * Math.sin(angle) + y * Math.cos(angle) };
     }
     if (fx === 'extrusion') return { x: full.centerX + x - totalWidth / 2, y: full.centerY + y };
-    if (fx === 'overlap' || fx === 'motion' || fx === 'straight') return { x: full.centerX + x - totalWidth / 2, y: full.centerY + y };
+    if (fx === 'overlap' || fx === 'straight') return { x: full.centerX + x - totalWidth / 2, y: full.centerY + y };
     return baselinePoint(x, y, fx, d, full, totalWidth).p;
   }));
   return contoursToPath(contours);
@@ -122,12 +139,12 @@ export function interpolateDoc(a: Doc, b: Doc, t: number, easing: 'linear' | 'ea
 }
 
 export function outlinePlacement(shape: Shape, run: Run, d: Doc, script: 'en' | 'ar', opts: GeometryOptions = {}) {
-  const spacing = script === 'ar' ? 0 : run.tracking;
-  const width = Math.max(1, shape.width + spacing * Math.max(0, shape.glyphs.length - 1));
-  const sizeScale = clamp(run.width / 100, 0.35, 2.5);
-  return { width: width * sizeScale, paths: shape.glyphs.map((g, index) => {
-    const x = (g.x + index * spacing) * sizeScale;
-    return { ...g, x, advance: (g.advance + (index < shape.glyphs.length - 1 ? spacing : 0)) * sizeScale,
-    d: transformOutline(g.path, { x, y: g.y + run.baseline }, d.fx, d, width * sizeScale, opts),
+  // The shaper already accounts for tracking and pair spacing.
+  const scaleX = clamp(run.width / 100, 0.35, 2.5);
+  const width = Math.max(1, shape.width * scaleX);
+  return { width, paths: shape.glyphs.map(g => {
+    const x = g.x * scaleX;
+    return { ...g, x, advance: g.advance * scaleX,
+      d: transformOutline(g.path, { x, y: g.y + run.baseline }, d.fx, d, width, { ...opts, scaleX }),
   }; }) };
 }

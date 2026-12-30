@@ -215,18 +215,9 @@ export function Fonts(props: InspectProps) {
   const [localErr, setLocalErr] = useState<string>('');
   const [, setCatalogTick] = useState(0);
 
-  const knownNames = useMemo(() => new Set(families.map((f) => f.name)), [/* refresh via tick */ families.length]);
 
-  const missingLocalFonts = useMemo(() => {
-    const needed: { script: 'en' | 'ar'; font: string }[] = [];
-    if (d.mode !== 'ar' && d.en.font && !knownNames.has(d.en.font)) {
-      needed.push({ script: 'en', font: d.en.font });
-    }
-    if (d.mode !== 'en' && d.ar.font && !knownNames.has(d.ar.font)) {
-      needed.push({ script: 'ar', font: d.ar.font });
-    }
-    return needed;
-  }, [d.mode, d.en.font, d.ar.font, knownNames]);
+
+
 
   const stylesList = useMemo(() => {
     const setStyles = new Set(families.map((f) => f.style));
@@ -274,7 +265,7 @@ export function Fonts(props: InspectProps) {
     setLocalErr('');
     setLocalMsg('');
     try {
-      const ref = await addLocal(file);
+      const ref = await addLocal(file, targetScript);
       setCatalogTick((t) => t + 1);
       set({ [targetScript]: { ...d[targetScript], font: ref } });
       setLocalMsg(
@@ -307,32 +298,6 @@ export function Fonts(props: InspectProps) {
             : 'Lazy own-text previews with script, style, axis filters and local bookmarks.'}
         </p>
       </header>
-
-      {missingLocalFonts.length > 0 && (
-        <div className="inspect-alert" role="alert">
-          {missingLocalFonts.map((m) => (
-            <div key={`${m.script}-${m.font}`} className="inspect-alert-row">
-              <p>
-                {isAr
-                  ? `ملف الخط المحلي «${m.font}» غير موجود في هذه الجلسة. أعيدي اختياره من جهازك.`
-                  : `Saved local font "${m.font}" is missing from this session. Re-select the file on your device.`}
-              </p>
-              <label className="inspect-file-btn">
-                {isAr ? 'إعادة اختيار ملف الخط' : 'Re-select local font'}
-                <input
-                  type="file"
-                  accept=".ttf,.otf"
-                  className="sr-only"
-                  onChange={(e) => {
-                    void handleLocalFile(e.target.files?.[0], m.script);
-                    e.currentTarget.value = '';
-                  }}
-                />
-              </label>
-            </div>
-          ))}
-        </div>
-      )}
 
       <div className="fonts-filters" role="group" aria-label={isAr ? 'تصفية الخطوط' : 'Filter fonts'}>
         <label className="field">
@@ -653,7 +618,7 @@ export function Inspect(props: InspectProps) {
 
   return (
     <aside
-      className="inspector"
+      className="glyph-inspector"
       lang={isAr ? 'ar' : 'en'}
       dir={isAr ? 'rtl' : 'ltr'}
       aria-label={isAr ? 'فاحص الحروف والرموز' : 'Glyph & Symbol Inspector'}

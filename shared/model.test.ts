@@ -32,6 +32,18 @@ beforeEach(() => {
 });
 
 describe('ORBIT project model', () => {
+  it('keeps an explicit load across a mode change and saves the loaded draft', () => {
+    mount('en');
+    const imported = seed('ar');
+    imported.b.ar.text = 'بوابة';
+    act(() => {
+      root.render(React.createElement(Harness, { mode: 'ar' }));
+      current.load(imported);
+    });
+    expect(current.pair).toEqual(imported);
+    expect(JSON.parse(localStorage.getItem('orbit:draft:ar')!)).toEqual(imported);
+  });
+
   it('creates exact 55 and 75 unit circular seal seeds', () => {
     const pair = seed('mix');
     expect(pair.a.p.radius).toBe(55);

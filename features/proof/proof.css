@@ -21,3 +21,6 @@
 .proof-side-label { font: 12px/1.3 Inter, "IBM Plex Sans Arabic", sans-serif; }
 .proof-warning-list { margin: .4rem 0 0; padding-inline-start: 1.25rem; color: #773900; font: 12px/1.45 Inter, sans-serif; }
 @media (prefers-reduced-motion: reduce) { .proof-svg { scroll-behavior: auto; } }
+.fx-thumb .proof-svg, .small-preview-box .proof-svg, .lesson-context-grid .proof-svg { min-height: 0; }
+.fx-thumb .proof-warning-list { display:none; }
+.proof-inline { font-size: 15px; }

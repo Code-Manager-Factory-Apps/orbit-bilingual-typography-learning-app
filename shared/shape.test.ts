@@ -1,4 +1,5 @@
-import test from 'node:test';
+// @vitest-environment node
+import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -7,6 +8,11 @@ import type { Run } from './model';
 import { addLocal, families, shape } from './fonts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+
+vi.stubGlobal('fetch', async (url: string) => {
+  const name = decodeURIComponent(new URL(url).pathname.split('/').pop()!);
+  return new Response(new Uint8Array(await readFile(resolve(__dirname, '../public/fonts', name))));
+});
 
 function makeRun(overrides: Partial<Run>): Run {
   return {

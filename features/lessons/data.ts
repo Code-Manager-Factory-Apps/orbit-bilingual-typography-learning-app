@@ -22,7 +22,7 @@ function preset(mode: Mode, focus: string, values: Partial<Pick<Doc, 'fx' | 'lay
   if (values.ar !== undefined) doc.ar.text = values.ar;
   if (values.enFont) doc.en.font = values.enFont;
   if (values.arFont) doc.ar.font = values.arFont;
-  if (values.fx) doc.fx = values.fx;
+  doc.fx = values.fx ?? "straight";
   if (values.layout) doc.layout = values.layout;
   if (values.inline !== undefined) doc.inline = values.inline;
   doc.lesson = focus;
@@ -37,7 +37,7 @@ const en: Lesson[] = [
 ];
 
 const ar: Lesson[] = [
-  { id: 'ar-ruqaa', mode: 'ar', title: 'الرقعة عند سلطان المقطري', author: 'هبة ستوديو', language: 'العربية', format: 'مقال ومقابلة', url: 'https://hibastudio.com/sultan-maqtari/', question: 'كيف تغيّر النهايات إيقاع الوصلة؟', task: 'اقرئي حديثه عن نهايات الحروف. اختاري وصلة واحدة وارسميها بطريقتين. قارني انسياب الخط في النسختين.', preset: preset('ar', 'pairs', { ar: 'مِلْح · قَمَر · نَجْم' }) },
+  { id: 'ar-ruqaa', mode: 'ar', title: 'الرقعة عند سلطان المقطري', author: 'هبة ستوديو', language: 'العربية', format: 'مقال ومقابلة', url: 'https://hibastudio.com/sultan-maqtari/', question: 'كيف تغيّر النهايات إيقاع الوصلة؟', task: 'اقرئي حديثه عن نهايات الحروف. اختاري وصلة واحدة وارسميها بطريقتين. قارني انسياب الخط في النسختين.', preset: preset('ar', 'text', { ar: 'مِلْح · قَمَر · نَجْم' }) },
   { id: 'ar-digital-type', mode: 'ar', title: 'صناعة الخطوط الرقمية | الملحق الأول', author: 'الملحق الأول', language: 'العربية', format: 'ملف PDF تعليمي', url: 'https://arabictype.wordpress.com/wp-content/uploads/2015/07/manual-appendix-12-jul-2015.pdf#page=1', question: 'أين تشغل الحركات مساحة فوق السطر وتحته؟', task: 'حدّدي مساحة الحركات فوق السطر وتحته. غيّري تباعد السطور وراقبي مواضع التداخل.', preset: preset('ar', 'leading', { ar: 'نَسِيمُ البَحْرِ' }) },
   { id: 'ar-square-kufi', mode: 'ar', title: 'تشريح الخط الكوفي التربيعي', author: 'هبة ستوديو', language: 'العربية', format: 'دراسة رسمية', url: 'https://hibastudio.com/square_kufi__anatomy/', question: 'كيف يتغيّر الفراغ الداخلي حين يتحرك الحرف على الشبكة؟', task: 'ارسمي حرفًا على شبكة مربعات. غيّري موضعه وقارني الفراغ الداخلي في الرسمين.', preset: preset('ar', 'grid', { ar: 'نسيم', fx: 'straight' }) },
   { id: 'ar-kashida', mode: 'ar', title: 'ضبط النص بالكشيدة', author: 'أدوبي', language: 'العربية', format: 'دليل استخدام', url: 'https://helpx.adobe.com/mena_ar/indesign/desktop/language-and-proofing/arabic-and-hebrew/justify-arabic-text.html', question: 'أي النسختين تحافظ على إيقاع المسافات بين الكلمات؟', task: 'قارني سطرًا بكشيدة قصيرة وآخر من دونها. أيهما يحافظ على إيقاع المسافات بين الكلمات؟', preset: preset('ar', 'elongation', { ar: 'مَوْجَة', arFont: 'IBM Plex Sans Arabic' }) },
@@ -54,8 +54,8 @@ export const lessons: Lesson[] = [...en, ...ar, ...mix];
 for (const lesson of lessons) lesson.preset.doc.lesson = lesson.id;
 
 export const briefs: Record<Mode, Preset> = {
-  en: preset('en', 'wave', { en: 'WAVE · Doors 7–9 pm', fx: 'wave' }),
-  ar: preset('ar', 'arc', { ar: 'نَسِيمُ البَحْرِ', fx: 'arc' }),
+  en: preset('en', 'amplitude', { en: 'WAVE · Doors 7–9 pm', fx: 'wave' }),
+  ar: preset('ar', 'radius', { ar: 'نَسِيمُ البَحْرِ', fx: 'arc' }),
   mix: preset('mix', 'layout', { en: 'Gate', ar: 'بوابة', inline: 'Gate · بوابة · B-12 →', layout: 'ar' }),
 };
 briefs.en.doc.lesson = 'brief-en-poster';
@@ -76,6 +76,6 @@ export const links: Record<string, string> = {
   'arb-ruqaa': 'https://arbfonts.com/ruqaa-arabic-fonts', 'arb-thuluth': 'https://arbfonts.com/arabic-thuluth-fonts', 'arb-diwani': 'https://arbfonts.com/diwany-arabic-fonts', 'arb-maghrebi': 'https://arbfonts.com/arabic-fonts-magrebi',
   'inspect-glyph': 'https://opentype.js.org/glyph-inspector.html', 'inspect-features': 'https://learn.microsoft.com/en-us/typography/opentype/spec/featurelist', 'inspect-unicode-arabic': 'https://www.unicode.org/Public/18.0.0/charts/nameslist/0600/', 'inspect-unicode-punctuation': 'https://www.unicode.org/Public/18.0.0/charts/nameslist/2000/',
   'fonts-library': 'https://fonts.google.com/', 'fonts-bodoni-moda': 'https://fonts.google.com/specimen/Bodoni+Moda', 'fonts-inter': 'https://fonts.google.com/specimen/Inter', 'fonts-roboto-flex': 'https://fonts.google.com/specimen/Roboto+Flex',
-  'fonts-amiri': 'https://fonts.google.com/specimen/Amiri', 'fonts-noto-naskh': 'https://fonts.google.com/noto/specimen/Noto+Naskh+Arabic', 'fonts-noto-kufi': 'https://fonts.google.com/specimen/Noto+Kufi+Arabic', 'fonts-ibm-plex': 'https://fonts.google.com/specimen/IBM+Plex+Sans', 'fonts-ibm-arabic': 'https://fonts.google.com/specimen/IBM+Plex+Sans+Arabic',
+  'fonts-amiri': 'https://fonts.google.com/specimen/Amiri', 'fonts-noto-naskh': 'https://fonts.google.com/noto/specimen/Noto+Naskh+Arabic', 'fonts-noto-kufi': 'https://fonts.google.com/noto/specimen/Noto+Kufi+Arabic', 'fonts-ibm-plex': 'https://fonts.google.com/specimen/IBM+Plex+Sans', 'fonts-ibm-arabic': 'https://fonts.google.com/specimen/IBM+Plex+Sans+Arabic',
   'impl-alreq': 'https://www.w3.org/TR/alreq/', 'impl-bidi': 'https://www.w3.org/International/articles/inline-bidi-markup/', 'impl-harfbuzz': 'https://harfbuzz.github.io/what-is-harfbuzz.html', 'impl-google-fonts': 'https://developers.google.com/fonts/docs/developer_api', 'impl-variable-fonts': 'https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Fonts/Variable_fonts', 'impl-keyboard': 'https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html', 'impl-reflow': 'https://www.w3.org/WAI/WCAG22/Understanding/reflow.html', 'impl-motion': 'https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html', 'impl-svg-textpath': 'https://www.w3.org/TR/SVG2/text.html#TextPathElement', 'impl-axis-praxis': 'https://www.axis-praxis.org/',
 };

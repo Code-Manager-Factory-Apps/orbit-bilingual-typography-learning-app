@@ -714,3 +714,16 @@
     transition: none;
   }
 }
+
+@media (min-width: 961px) {
+  .app-shell:has(.studio) { height: 100dvh; }
+  .page-main:has(.studio), .studio, .rail, .inspector, .proof-stage { min-height: 0; }
+  .proof-stage { overflow-y: auto; }
+}
+@media (max-width: 650px) {
+  .nav-bar { flex-direction: column; align-items: flex-start; position: static; }
+  .nav { gap: .15rem; }
+  .nav-link { padding: .3rem .4rem; }
+  .studio-toolbar-group, .studio-zoom, .studio-seg { min-width: 0; max-width: 100%; }
+  .studio-seg-btn { padding: .4rem .55rem; }
+}

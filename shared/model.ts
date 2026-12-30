@@ -44,6 +44,7 @@ export interface Editor {
   d: Doc;
   set: (patch: Partial<Doc>) => void;
   script: 'en' | 'ar';
+  setScript: (s: 'en' | 'ar') => void;
   insert: (s: string) => void;
   clock: Clock;
   tick: (patch: Partial<Clock>) => void;
@@ -55,7 +56,7 @@ export const defaults: Map = {
   topRadius: 110, bottomRadius: 110, bend: 1, perspective: 0.18, cylinderRadius: 110,
   cylinderRotation: 0, depth: 12, depthAngle: 45, light: 315, opacity: 0.65,
   offsetX: 8, offsetY: 8, duration: 1800, hold: 500, zoom: 1, gridSnap: 10,
-  lineGap: 1.4, magnification: 1, view: 0,
+  handle1: 0, handle2: 0, layer: 0, startAmplitude: 0, startPhase: 0, easing: 1, lineGap: 1.4, magnification: 1, view: 1,
 };
 
 const run = (text: string, font: string, size: number, weight: number): Run => ({
@@ -70,10 +71,10 @@ function makeDoc(mode: Mode, blank = false): Doc {
     mode,
     en: run(enText, mode === 'mix' ? 'IBM Plex Sans' : 'Bodoni Moda', mode === 'mix' ? 56 : 76, 500),
     ar: run(arText, mode === 'mix' ? 'IBM Plex Sans Arabic' : 'IBM Plex Sans Arabic', mode === 'mix' ? 54 : 62, 500),
-    fx: mode === 'mix' ? 'straight' : 'seal',
+    fx: blank ? 'straight' : 'seal',
     p: { ...defaults, ...(mode === 'en' || mode === 'ar' ? { radius: 55, topRadius: 55, bottomRadius: 55 } : {}) },
     ink: '#101331', paper: '#FAF9F4', align: 'center', layout: mode === 'ar' ? 'ar' : mode === 'mix' ? 'stack' : 'en',
-    inline: mode === 'mix' ? 'Where is gate (B-12)? أين البوابة (B-12)؟' : '', grid: [], lesson: mode === 'mix' ? 'circular-wordmark' : '',
+    inline: '', grid: [], lesson: mode === 'mix' ? 'circular-wordmark' : '',
   };
 }
 

@@ -1,4 +1,18 @@
-# Integrated production qualification
+# ORBIT repair verification
+
+Checked on 2026-12-30.
+
+- `npm run build` passed TypeScript and bundled the application, HarfBuzz WASM, and catalog fonts. The build generated static entry points for the root and all four routes.
+- `npm test` passed 22 tests across shaping, geometry, and project history and storage.
+- `node --check` passed for `main.js`, `scripts/static-entry.mjs`, and the compiled application module.
+- One `verify_and_screenshot.py --fast` run passed. The desktop page had 4,227 characters, interactive controls, no console or page errors, no replacement glyphs and no horizontal overflow. The screenshot showed the bilingual A and B seals.
+- The fast run skipped mobile, motion capture and the five browser acceptance checks. Those interactions remain unverified in a browser.
+
+## Historical pre-repair report
+
+The following records the earlier failure and predates these fixes.
+
+### Integrated production qualification
 
 Checked: 2026-12-30. This receipt records the current lane state; it does not claim release qualification.
 

@@ -34,7 +34,7 @@ export type Shape = {
   warnings: string[];
 };
 
-export const families: Family[] = (catalog.families as Family[]).map((f) => ({
+export const families: Family[] = (catalog.families as unknown as Family[]).map((f) => ({
   ...f,
   axes: { ...f.axes },
   weights: [...f.weights],
@@ -54,16 +54,6 @@ const REQUIRED_ARABIC_FEATURES = new Set([
   'mkmk',
   'calt',
 ]);
-
-// Ensure Vite bundles harfbuzz.wasm via ?url in browser builds without breaking Node ESM tests.
-let wasmUrlPromise: Promise<string> | null = null;
-function ensureWasmUrlAsset(): Promise<string> | null {
-  if (typeof window === 'undefined') return null;
-  if (!wasmUrlPromise) {
-    wasmUrlPromise = import('harfbuzzjs/dist/harfbuzz.wasm?url').then((m) => m.default);
-  }
-  return wasmUrlPromise;
-}
 
 const binaryCache = new Map<string, Promise<Uint8Array>>();
 const localBuffers = new Map<string, Uint8Array>();
@@ -88,8 +78,8 @@ function pickFontFile(family: Family, weight: number): string | null {
     [400, /Regular/i],
     [500, /Medium/i],
     [600, /SemiBold/i],
-    [700, /Bold/i],
     [800, /ExtraBold/i],
+    [700, /Bold/i],
     [900, /Black/i],
   ];
 
@@ -142,7 +132,7 @@ async function loadFontBytes(key: string, familyName: string, url: string | null
   let pending = binaryCache.get(key);
   if (!pending) {
     pending = (async () => {
-      const res = await fetch(url);
+      const res = await fetch(typeof window === 'undefined' ? url : new URL('../fonts/' + url.split('/').pop(), import.meta.url).href);
       if (!res.ok) {
         throw new Error(`Failed to fetch font "${familyName}" (${res.status})`);
       }
@@ -163,7 +153,6 @@ async function getHbFace(
   const cached = hbFaceCache.get(cacheKey);
   if (cached) return { face: cached.face, tags: cached.tags };
 
-  void ensureWasmUrlAsset();
   const bytes = await loadFontBytes(cacheKey, familyName, url);
   const blob = new hb.Blob(bytes);
   const face = new hb.Face(blob);
@@ -221,13 +210,12 @@ function codePointAtUtf16(text: string, utf16Index: number): { ch: string; hex: 
   };
 }
 
-export async function addLocal(file: File): Promise<string> {
+export async function addLocal(file: File, script: 'en' | 'ar' = 'en'): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (!isValidSfnt(bytes)) {
     throw new Error(`"${file.name}" is not a valid TTF/OTF font file.`);
   }
 
-  void ensureWasmUrlAsset();
   const blob = new hb.Blob(bytes);
   const face = new hb.Face(blob);
   if (!face.upem || face.upem <= 0) {
@@ -243,7 +231,7 @@ export async function addLocal(file: File): Promise<string> {
 
   const tags = [...new Set([...face.getTableFeatureTags('GSUB'), ...face.getTableFeatureTags('GPOS')])].sort();
   const baseName = file.name.replace(/\.(ttf|otf)$/i, '').trim() || 'Private Font';
-  const stableRef = `Local: ${baseName}`;
+  const stableRef = `Local: ${baseName}${script === "ar" ? " (AR)" : ""}`;
 
   localBuffers.set(stableRef, bytes);
   hbFaceCache.set(`local:${stableRef}`, { blob, face, tags });
@@ -258,7 +246,7 @@ export async function addLocal(file: File): Promise<string> {
   const existingIdx = families.findIndex((f) => f.name === stableRef);
   const entry: Family = {
     name: stableRef,
-    script: 'en',
+    script,
     style: 'private-local',
     designer: 'Local device file',
     url: '',

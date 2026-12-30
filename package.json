@@ -7,14 +7,14 @@
     "dev": "vite",
     "test": "vitest run --environment jsdom",
     "check": "node scripts/check-links.mjs && tsc --noEmit",
-    "build": "node scripts/check-links.mjs && tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/static-entry.mjs",
     "preview": "vite preview",
     "e2e": "playwright test"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans-arabic": "^5.2.6",
     "@fontsource/inter": "^5.2.6",
-    "harfbuzzjs": "^0.4.13",
+    "harfbuzzjs": "^1.6.4",
     "idb-keyval": "^6.2.2",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",

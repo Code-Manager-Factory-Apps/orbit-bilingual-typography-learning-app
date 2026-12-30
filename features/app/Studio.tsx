@@ -208,10 +208,6 @@ function formatLinkLabel(key: string): string {
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-function easeInOutCubic(u: number): number {
-  return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
-}
-
 function stripGuidesForExport(svg: SVGSVGElement): SVGSVGElement {
   const clone = svg.cloneNode(true) as SVGSVGElement;
   clone.querySelectorAll('.proof-grid, .proof-guide, .proof-bounds, .proof-joins').forEach((el) => el.remove());
@@ -219,7 +215,7 @@ function stripGuidesForExport(svg: SVGSVGElement): SVGSVGElement {
 }
 
 export function Studio({ preset, onConsumePreset, onModeChange, returnRoute, onBackToResource }: StudioProps) {
-  const [mode, setMode] = useState<Mode>(() => preset?.doc.mode ?? 'en');
+  const [mode, setMode] = useState<Mode>(() => preset?.doc.mode ?? 'mix');
   const { pair, edit, load, act, critique, canUndo, canRedo } = useProject(mode);
 
   const [script, setScript] = useState<'en' | 'ar'>(() => (mode === 'ar' ? 'ar' : 'en'));
@@ -285,8 +281,12 @@ export function Studio({ preset, onConsumePreset, onModeChange, returnRoute, onB
     void refreshArchive();
   }, [refreshArchive]);
 
-  // rAF animation clock with cubic easing; disabled in reduced-motion mode.
+  // rAF animation clock with easing applied in Proof; disabled in reduced-motion mode.
   useEffect(() => {
+    if (pair.b.fx !== 'motion') {
+      if (clock.playing) setClock(prev => ({ ...prev, playing: false }));
+      return;
+    }
     if (!clock.playing || reducedMotion) return;
     let rafId = 0;
     const duration = Math.max(200, Number(pair.b.p.duration ?? defaults.duration ?? 1800));
@@ -297,7 +297,7 @@ export function Studio({ preset, onConsumePreset, onModeChange, returnRoute, onB
     const frame = (now: number) => {
       const elapsed = now - startTime;
       if (elapsed <= duration) {
-        const nextT = easeInOutCubic(Math.max(0, Math.min(1, elapsed / duration)));
+        const nextT = Math.max(0, Math.min(1, elapsed / duration));
         setClock((prev) => (prev.playing ? { ...prev, t: nextT } : prev));
         rafId = requestAnimationFrame(frame);
       } else if (elapsed < total) {
@@ -314,7 +314,7 @@ export function Studio({ preset, onConsumePreset, onModeChange, returnRoute, onB
 
     rafId = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(rafId);
-  }, [clock.playing, clock.loop, reducedMotion, pair.b.p.duration, pair.b.p.hold]);
+  }, [clock.playing, clock.loop, reducedMotion, pair.b.fx, pair.b.p.duration, pair.b.p.hold]);
 
   const tick = useCallback((patch: Partial<Clock>) => {
     setClock((prev) => {
@@ -380,9 +380,7 @@ export function Studio({ preset, onConsumePreset, onModeChange, returnRoute, onB
       bDoc.p = { ...bDoc.p, radius: 75, topRadius: 75, bottomRadius: 75 };
     }
     load({ a: aDoc, b: bDoc, critique: '' });
-    if (p.doc.grid?.length) {
-      setGuides(p.doc.grid);
-    }
+    setGuides([]);
     focusControl(p.focus, targetScript);
     onConsumePreset();
   }, [mode, load, focusControl, onConsumePreset]);
@@ -404,6 +402,7 @@ export function Studio({ preset, onConsumePreset, onModeChange, returnRoute, onB
             ? 'en'
             : null;
       if (!key) return;
+      if (mode === 'mix') setScript(key);
       caretRef.current[key] = {
         start: target.selectionStart ?? target.value.length,
         end: target.selectionEnd ?? target.value.length,
@@ -476,7 +475,7 @@ export function Studio({ preset, onConsumePreset, onModeChange, returnRoute, onB
     setGuides((prev) => (prev.includes(g) ? prev.filter((x) => x !== g) : [...prev, g]));
   };
 
-  const preview = useCallback((d: Doc) => <Proof d={d} />, []);
+  const preview = useCallback((d: Doc) => <Proof d={d} t={d.fx === 'motion' ? 1 : 0} />, []);
 
   const sources = useCallback((group: 'arb' | 'inspect' | 'fonts') => {
     const entries = Object.entries(links).filter(([k]) => k.startsWith(`${group}-`));
@@ -512,7 +511,7 @@ export function Studio({ preset, onConsumePreset, onModeChange, returnRoute, onB
   } = useMemo(() => ({
     d: pair.b,
     set: edit,
-    script,
+    script, setScript,
     insert: insertAtCaret,
     clock,
     tick,
@@ -524,16 +523,16 @@ export function Studio({ preset, onConsumePreset, onModeChange, returnRoute, onB
   const missingLocalFonts = useMemo(() => {
     const known = new Set(families.map((f) => f.name));
     const missing = new Set<string>();
-    for (const doc of [pair.a, pair.b]) {
+    for (const doc of [pair.a, pair.b, ...(pair.failure ? [pair.failure] : [])]) {
       for (const s of ['en', 'ar'] as const) {
         const fontName = doc[s].font;
         if (fontName && (fontName.startsWith('Local font') || !known.has(fontName))) {
-          if (doc[s].text) missing.add(fontName);
+          missing.add(fontName);
         }
       }
     }
     return [...missing];
-  }, [pair.a, pair.b]);
+  }, [pair.a, pair.b, pair.failure]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -606,16 +605,22 @@ export function Studio({ preset, onConsumePreset, onModeChange, returnRoute, onB
     e.target.value = '';
     if (!file) return;
     try {
-      const familyName = await addLocal(file);
-      const targetScript = pair.b.mode === 'ar' ? 'ar' : script;
-      edit({ [targetScript]: { ...pair.b[targetScript], font: familyName } });
+      const missing = missingLocalFonts[0];
+      const restored = structuredClone(pair);
+      const docs = [restored.a, restored.b, ...(restored.failure ? [restored.failure] : [])];
+      const target = docs.some(doc => doc[script].font === missing) ? script : script === 'ar' ? 'en' : 'ar';
+      const familyName = await addLocal(file, target);
+      for (const doc of docs) {
+        if (doc[target].font === missing) doc[target].font = familyName;
+      }
+      load(restored);
       setFeedback({ kind: 'info', text: t.msgLocalFont(familyName) });
     } catch (err) {
       setFeedback({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
     }
   };
 
-  const isSeal = pair.b.fx === 'seal' || pair.b.lesson === 'circular-wordmark';
+  const isSeal = pair.b.fx === 'seal';
   const activeBrief = briefs[mode];
   const activeBriefLines = briefCopy[mode] ?? [];
 
@@ -736,7 +741,7 @@ export function Studio({ preset, onConsumePreset, onModeChange, returnRoute, onB
 
       {missingLocalFonts.length > 0 && (
         <div className="studio-feedback" role="status" aria-live="polite">
-          <span>{t.localFontPrompt} ({missingLocalFonts.join(', ')})</span>
+          <span>{t.localFontPrompt} ({missingLocalFonts[0]})</span>
           <button
             type="button"
             className="studio-btn-mini"
@@ -747,7 +752,7 @@ export function Studio({ preset, onConsumePreset, onModeChange, returnRoute, onB
           <input
             ref={localFontInputRef}
             type="file"
-            accept=".ttf,.otf,.woff,.woff2"
+            accept=".ttf,.otf"
             className="sr-only"
             onChange={handleReselectLocalFont}
           />
@@ -1090,6 +1095,7 @@ export function Studio({ preset, onConsumePreset, onModeChange, returnRoute, onB
           type="button"
           className={`studio-btn ${drawer === 'inspector' ? 'active' : ''}`}
           onClick={(e) => {
+            setInspectorCollapsed(false);
             setInspectorCollapsed(false);
             openDrawer('inspector', e.currentTarget);
           }}

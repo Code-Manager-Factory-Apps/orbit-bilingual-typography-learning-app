@@ -41,6 +41,7 @@ export function App() {
   // Root '/' or unknown paths replace to '/lab' on initial mount.
   useEffect(() => {
     const resolved = normalizeRoute(window.location.pathname);
+    if (resolved && resolved !== window.location.pathname) window.history.replaceState(window.history.state, '', resolved);
     if (!resolved) {
       window.history.replaceState(window.history.state, '', '/lab');
       setRoute('/lab');

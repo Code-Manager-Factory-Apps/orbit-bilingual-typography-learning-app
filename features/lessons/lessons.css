@@ -85,3 +85,13 @@
   .mix-sign-controls { grid-template-columns: 1fr; }
   .mix-sign-controls fieldset { grid-template-columns: 1fr; }
 }
+.mix-inline, .mix-sign-controls .mix-text { display:grid; grid-column:1/-1; gap:.3rem; font-size:.8rem; }
+.mix-inline { position:relative; margin:1.2rem 0 .7rem; }
+.mix-inline input, .mix-text input { min-width:0; width:100%; padding:.45rem; border:1px solid var(--rule); font:inherit; }
+.mix-sign-controls fieldset { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.mix-sign-study { overflow:clip; }
+@media (max-width:650px) {
+  .lesson-book-head, .lesson-feature-caption, .lesson-meta { flex-wrap:wrap; }
+  .lesson-book { overflow-wrap:anywhere; }
+  .lesson-feature, .lesson-brief, .lesson-strip { grid-template-columns:minmax(0,1fr); }
+}
